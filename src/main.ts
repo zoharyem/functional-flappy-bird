@@ -24,6 +24,7 @@ import {
     scan,
     switchMap,
     take,
+    of, // Imported myelf
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
@@ -213,6 +214,14 @@ export const state$ = (csvContents: string): Observable<State> => {
     /** Determines the rate of time steps */
     const tick$ = interval(Constants.TICK_RATE_MS);
 
+    //**Extracting data from csv string into 2D array*/
+    const gamePipes: ReadonlyArray<string> = csvContents.split("\r\n");
+    const gamePipeVals: ReadonlyArray<ReadonlyArray<string>> = gamePipes.map(gamePipes => gamePipes.split(","));
+    
+    //creating an observable out of the game's pipes
+    //this is an observable conatining arrays which each represent a pipe from the csv file
+    const gamePipes$ = of(...gamePipeVals).pipe().subscribe(console.log);
+
 
     //obserable which scans together game states
     return tick$.pipe(scan((s: State) => (
@@ -225,7 +234,7 @@ export const state$ = (csvContents: string): Observable<State> => {
         }), initialState));
 };
 
-// The following simply runs your main function on   load.  Make sure to leave it in place.
+// The following simply runs your main function on load.  Make sure to leave it in place.
 // You should not need to change this, beware if you are.
 if (typeof window !== "undefined") {
     const { protocol, hostname, port } = new URL(import.meta.url);
