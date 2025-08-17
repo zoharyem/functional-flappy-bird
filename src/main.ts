@@ -26,6 +26,7 @@ import {
     take,
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
+import { Pipe } from "stream";
 
 /** Constants */
 
@@ -52,10 +53,27 @@ type Key = "Space";
 
 type State = Readonly<{
     gameEnd: boolean;
+    gamePipes: ReadonlyArray<GamePipe>;
+    exit: ReadonlyArray<GamePipe> // may need to abstract to a gernal body instead of just pipes
+    objCount:number // used to create an id for each object (for now just pipes)
+}>;
+
+// A game pipe -> copied from gernate_pipes.ts 
+
+type GamePipe = Readonly<{
+    x: number,
+    y: number,
+    width: number,
+    height: number
+    fill: "green",
+    id: string
 }>;
 
 const initialState: State = {
     gameEnd: false,
+    gamePipes: [],
+    exit: [],
+    objCount: 0
 };
 
 /**
@@ -113,6 +131,17 @@ const createSvgElement = (
     Object.entries(props).forEach(([k, v]) => elem.setAttribute(k, v));
     return elem;
 };
+
+  function createPipe(s: State):GamePipe {
+    return {
+        x: 0,
+        y: 0,
+        width: Constants.PIPE_WIDTH,
+        height: 0,
+        fill: "green",
+        id: `pipe${s.objCount}`
+    }
+  }
 
 const render = (): ((s: State) => void) => {
     // Canvas elements
@@ -184,10 +213,19 @@ export const state$ = (csvContents: string): Observable<State> => {
     /** Determines the rate of time steps */
     const tick$ = interval(Constants.TICK_RATE_MS);
 
-    return tick$.pipe(scan((s: State) => ({ gameEnd: false }), initialState));
+
+    //obserable which scans together game states
+    return tick$.pipe(scan((s: State) => (
+        { 
+            gameEnd: false, 
+            gamePipes: [],
+            exit: [],
+            objCount: 0
+
+        }), initialState));
 };
 
-// The following simply runs your main function on window load.  Make sure to leave it in place.
+// The following simply runs your main function on   load.  Make sure to leave it in place.
 // You should not need to change this, beware if you are.
 if (typeof window !== "undefined") {
     const { protocol, hostname, port } = new URL(import.meta.url);
