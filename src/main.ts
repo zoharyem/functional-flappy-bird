@@ -24,7 +24,12 @@ import {
     scan,
     switchMap,
     take,
-    of, // Imported myelf
+    delay, // Imported 
+    of, // Imported 
+    from, // Imported
+    mergeMap, // Imported
+    skip,
+    concatMap
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
@@ -54,21 +59,30 @@ type Key = "Space";
 
 type State = Readonly<{
     gameEnd: boolean;
-    gamePipes: ReadonlyArray<GamePipe>;
-    exit: ReadonlyArray<GamePipe> // may need to abstract to a gernal body instead of just pipes
+    gamePipes: ReadonlyArray<Body>;
+    exit: ReadonlyArray<Body> // may need to abstract to a gernal body instead of just pipes
     objCount:number // used to create an id for each object (for now just pipes)
 }>;
 
 // A game pipe -> copied from gernate_pipes.ts 
 
-type GamePipe = Readonly<{
-    x: number,
-    y: number,
+type Body = Readonly<{
+    id: string
+    xPos: number, // left most x position. 
+    yPos: number, // bottom most y position
     width: number,
     height: number
-    fill: "green",
-    id: string
+    xVelocity: number
 }>;
+
+// type GamePipe = Readonly<{
+//     x: number,
+//     y: number,
+//     width: number,
+//     height: number
+//     fill: "green",
+//     id: string
+// }>;
 
 const initialState: State = {
     gameEnd: false,
@@ -133,16 +147,25 @@ const createSvgElement = (
     return elem;
 };
 
-  function createPipe(s: State):GamePipe {
+
+// function for creating a pipe body
+function createPipe(s: State):Body {
     return {
-        x: 0,
-        y: 0,
+        id: `pipe${s.objCount}`,
+        xPos: 0,
+        yPos: 0,
         width: Constants.PIPE_WIDTH,
         height: 0,
-        fill: "green",
-        id: `pipe${s.objCount}`
+        xVelocity: -1 // moves left every tick
     }
-  }
+}
+
+// a function used to move objects passively as the game ticks.
+const moveObj = (object: Body) => <Body>{
+    ...object,
+    xPos: object.xPos + object.xVelocity,
+    yPos: object.yPos
+}
 
 const render = (): ((s: State) => void) => {
     // Canvas elements
@@ -214,24 +237,36 @@ export const state$ = (csvContents: string): Observable<State> => {
     /** Determines the rate of time steps */
     const tick$ = interval(Constants.TICK_RATE_MS);
 
-    //**Extracting data from csv string into 2D array*/
-    const gamePipes: ReadonlyArray<string> = csvContents.split("\r\n");
-    const gamePipeVals: ReadonlyArray<ReadonlyArray<string>> = gamePipes.map(gamePipes => gamePipes.split(","));
-    
-    //creating an observable out of the game's pipes
-    //this is an observable conatining arrays which each represent a pipe from the csv file
-    const gamePipes$ = of(...gamePipeVals).pipe().subscribe(console.log);
+
+    // an observable that emmits each pipe's data from the csv one by one with a one second interval
+    // skips first value to avoid csv titles
+    const csv$ = of(csvContents).pipe(
+        mergeMap(csvContents => {
+                    //**Extracting gamePipes data from csv string into 2D array*/
+                    const gamePipes: ReadonlyArray<string> = csvContents.split("\r\n");
+                    const gamePipeVals: ReadonlyArray<ReadonlyArray<string>> = gamePipes.map(pipes => pipes.split(","));
+                    
+                    //creating an observable out of the game's pipes
+                    //this is an observable conatining arrays which each represent a pipe from the csv file
+                    return of(...gamePipeVals).pipe(skip(1))
+                    }
+                ),
+        concatMap(gamePipe => of(gamePipe).pipe(delay(1000))),
+    ).subscribe(console.log)
 
 
     //obserable which scans together game states
-    return tick$.pipe(scan((s: State) => (
-        { 
-            gameEnd: false, 
-            gamePipes: [],
-            exit: [],
-            objCount: 0
+    return tick$.pipe
+        (
+            scan((s: State) => (
+                { 
+                    gameEnd: false, 
+                    gamePipes: [],
+                    exit: [],
+                    objCount: 0
 
-        }), initialState));
+                }), initialState),  
+            );
 };
 
 // The following simply runs your main function on load.  Make sure to leave it in place.
