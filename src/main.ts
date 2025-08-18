@@ -147,13 +147,44 @@ const createSvgElement = (
     return elem;
 };
 
+// outlines a class template for classes that represent an action.
+// Action applies a state change to the game. for example, creating a new object
 interface Action {
   apply(s: State): State;
 }
 
+class jump { // will implement action
+
+}
+
+// an action that spawns a pipe in the game, returning a new state from the apply fucntion.
+class GamePipeSpawn implements Action {
+    constructor(
+        public readonly gap_y:number, 
+        public readonly gap_height: number) {}
+
+    apply = (s: State) => (
+        {...s,
+        gamePipes: s.gamePipes.concat(createPipe(s, this.gap_y, this.gap_height)),
+        objCount: s.objCount + 1
+    })
+}
+
+
+// function for creating a set of pipes body
+function createPipeSet(s: State, ap_y:number, gap_height: number):Body {
+    return {
+        id: `pipe${s.objCount}`,
+        xPos: 0,
+        yPos: 0,
+        width: Constants.PIPE_WIDTH,
+        height: 0,
+        xVelocity: -1 // moves left every tick
+    }
+}
 
 // function for creating a pipe body
-function createPipe(s: State):Body {
+function createPipe(s: State, gap_y:number, gap_height: number):Body {
     return {
         id: `pipe${s.objCount}`,
         xPos: 0,
@@ -204,6 +235,8 @@ const render = (): ((s: State) => void) => {
         });
         svg.appendChild(birdImg);
 
+        //function for rendering pipes
+
         // Draw a static pipe as a demonstration
         const pipeGapY = 200; // vertical center of the gap
         const pipeGapHeight = 100;
@@ -252,10 +285,17 @@ export const state$ = (csvContents: string): Observable<State> => {
                     
                     //creating an observable out of the game's pipes
                     //this is an observable conatining arrays which each represent a pipe from the csv file
-                    return of(...gamePipeVals).pipe(skip(1))
+                    return of(...gamePipeVals).pipe(skip(20)) // CHANGE BACK to skip 1
                     }
                 ),
-        mergeMap(gamePipe => of(gamePipe).pipe(delay(1000*Number(gamePipe[2])))),
+        mergeMap(gamePipe => of(new GamePipeSpawn(Number(gamePipe[0]), Number(gamePipe[1])))
+        .pipe(
+            delay(2000), // CHANGE BACK to delay(1000*Number(gamePipe[2]))
+            map(gamePipe => {
+                gamePipe.apply
+                return gamePipe
+            })
+        )),
     ).subscribe(console.log)
 
 
