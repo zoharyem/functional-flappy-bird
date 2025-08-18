@@ -147,6 +147,10 @@ const createSvgElement = (
     return elem;
 };
 
+interface Action {
+  apply(s: State): State;
+}
+
 
 // function for creating a pipe body
 function createPipe(s: State):Body {
@@ -238,7 +242,7 @@ export const state$ = (csvContents: string): Observable<State> => {
     const tick$ = interval(Constants.TICK_RATE_MS);
 
 
-    // an observable that emmits each pipe's data from the csv one by one with a one second interval
+    // an observable that emmits each pipe's data from the csv one by one with each delayed according to the csv file
     // skips first value to avoid csv titles
     const csv$ = of(csvContents).pipe(
         mergeMap(csvContents => {
@@ -251,7 +255,7 @@ export const state$ = (csvContents: string): Observable<State> => {
                     return of(...gamePipeVals).pipe(skip(1))
                     }
                 ),
-        concatMap(gamePipe => of(gamePipe).pipe(delay(1000))),
+        mergeMap(gamePipe => of(gamePipe).pipe(delay(1000*Number(gamePipe[2])))),
     ).subscribe(console.log)
 
 
