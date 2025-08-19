@@ -29,7 +29,8 @@ import {
     from, // Imported
     mergeMap, // Imported
     skip,
-    concatMap
+    concatMap,
+    merge
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
@@ -83,29 +84,50 @@ class GamePipeSpawn implements Action {
     constructor(
         public readonly gap_y:number, 
         public readonly gap_height: number) {}
-
     apply = (s: State) => (
         {...s,
-        gamePipes: s.gamePipes.concat(createPipe(s, this.gap_y, this.gap_height)),
-        objCount: s.objCount + 1
+        gamePipes: s.gamePipes.concat(createPipeSet(s, this.gap_y, this.gap_height)),
+        objCount: s.objCount + 2
     })
 }
 
+// an action triggers a tick in the game
+class Tick implements Action {
+    constructor() {}
+    apply = (s: State): State => (
+        {...s,
+        gamePipes: s.gamePipes.map(moveObj)
+    })
+};
+
 
 // function for creating a set of pipes body
-function createPipeSet(s: State, ap_y:number, gap_height: number):Body {
-    return {
+// code follows sample exmaple
+function createPipeSet(s: State, gap_y:number, gap_height: number):ReadonlyArray<Body> {
+    const pipeGapY = 200; // vertical center of the gap
+    const pipeGapHeight = 100;
+
+    return [ {
         id: `pipe${s.objCount}`,
         xPos: 0,
         yPos: 0,
         width: Constants.PIPE_WIDTH,
-        height: 0,
+        height: pipeGapY - pipeGapHeight / 2,
         xVelocity: -1 // moves left every tick
-    }
+    },{
+        id: `pipe${s.objCount + 1}`,
+        xPos: 0,
+        yPos: pipeGapY + pipeGapHeight / 2,
+        width: Constants.PIPE_WIDTH,
+        height: Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2),
+        xVelocity: -1 // moves left every tick
+    },
+    
+]
 }
 
 // function for creating a pipe body
-function createPipe(s: State, gap_y:number, gap_height: number):Body {
+function createPipe(s: State, height:number, y: number):Body {
     return {
         id: `pipe${s.objCount}`,
         xPos: 0,
@@ -116,15 +138,14 @@ function createPipe(s: State, gap_y:number, gap_height: number):Body {
     }
 }
 
-// a function used to move objects passively as the game ticks.
+// a function used to move objects
 const moveObj = (object: Body) => <Body>{
     ...object,
-    xPos: object.xPos + object.xVelocity,
-    yPos: object.yPos
+    xPos: object.xPos + object.xVelocity
 }
 
 
-
+// An observable that emits the model data (game state) used to render side effects
 export const state$ = (csvContents: string): Observable<State> => {
     /** User input */
 
@@ -133,12 +154,12 @@ export const state$ = (csvContents: string): Observable<State> => {
         key$.pipe(filter(({ code }) => code === keyCode));
 
     /** Determines the rate of time steps */
-    const tick$ = interval(Constants.TICK_RATE_MS);
-
+    const tick$: Observable<Tick> = interval(Constants.TICK_RATE_MS)
+        .pipe(map(_=> new Tick()))
 
     // an observable that emmits each pipe's data from the csv one by one with each delayed according to the csv file
     // skips first value to avoid csv titles
-    const csv$ = of(csvContents).pipe(
+    const pipeSpawner$: Observable<GamePipeSpawn> = of(csvContents).pipe(
         mergeMap(csvContents => {
                     //**Extracting gamePipes data from csv string into 2D array*/
                     const gamePipes: ReadonlyArray<string> = csvContents.split("\r\n");
@@ -146,33 +167,38 @@ export const state$ = (csvContents: string): Observable<State> => {
                     
                     //creating an observable out of the game's pipes
                     //this is an observable conatining arrays which each represent a pipe from the csv file
-                    return of(...gamePipeVals).pipe(skip(20)) // CHANGE BACK to skip 1
+                    return of(...gamePipeVals).pipe(skip(1)) // skip csv titles
                     }
                 ),
         mergeMap(gamePipe => of(new GamePipeSpawn(Number(gamePipe[0]), Number(gamePipe[1])))
         .pipe(
-            delay(2000), // CHANGE BACK to delay(1000*Number(gamePipe[2]))
+            delay(1000*Number(gamePipe[2])), // set delay of pipe equal to value from csv in seconds
             map(gamePipe => {
-                gamePipe.apply
-                return gamePipe
+                return gamePipe 
             })
         )),
-    ).subscribe(console.log)
+    )
 
-
-    //obserable which scans together game states
-    return tick$.pipe
-        (
-            scan((s: State) => (
-                { 
-                    gameEnd: false, 
-                    gamePipes: [],
-                    exit: [],
-                    objCount: 0
-
-                }), initialState),  
-            );
+    // all game actions are placed into a single stream of observables 
+    // each action class is called to create a new game state as it enters
+    // game states are accumulated using a scanner 
+    const actions$: Observable<State> = 
+        merge(pipeSpawner$, tick$)
+            .pipe(
+                scan((state, action) => reduceState(state, action), initialState
+            ));
+    
+    return actions$
 };
+
+/** 
+ * reduce state function taken from asteroids sample code
+ * state transducer
+ * @param s input State
+ * @param action type of action to apply to the State
+ * @returns a new State 
+ */
+const reduceState = (s: State, action: Action) => action.apply(s);
 
 // The following simply runs your main function on load.  Make sure to leave it in place.
 // You should not need to change this, beware if you are.

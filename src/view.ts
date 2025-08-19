@@ -82,31 +82,52 @@ export const render = (): ((s: State) => void) => {
         });
         svg.appendChild(birdImg);
 
-        //function for rendering pipes
+        //function for rendering objects
+        // if the object exists, it is updated. Otherwise it is created
+        // UPDATE TO MAKE EXTeNSIBLE TO ALL BODIES
+        const updateBodyView = (canvas: SVGSVGElement) => (pipe: Body) => { 
+            const createPipeView = () => {
+                const pipeView = document.createElementNS(canvas.namespaceURI, "rect");
+                //attr(bodyView, {id: body.id, x: body.xPos, y: body.yPos, width: body.width, heigh: body.height, fill: "green"});
+                pipeView.setAttribute("id", String(pipe.id));
+                pipeView.setAttribute("x", String(pipe.xPos));
+                pipeView.setAttribute("y", String(pipe.yPos));
+                pipeView.setAttribute("width", String(pipe.width));
+                pipeView.setAttribute("height", String(pipe.height));
+                pipeView.setAttribute("fill", "green");
+                canvas.appendChild(pipeView);
+                return pipeView;
+            }
+            const pipeView = document.getElementById(pipe.id) || createPipeView();
+            pipeView.setAttribute("x", String(pipe.xPos));
+        };
+
+        s.gamePipes.forEach(updateBodyView(svg))
+
 
         // Draw a static pipe as a demonstration
-        const pipeGapY = 200; // vertical center of the gap
-        const pipeGapHeight = 100;
+        // const pipeGapY = 200; // vertical center of the gap
+        // const pipeGapHeight = 100;
 
-        // Top pipe
-        const pipeTop = createSvgElement(svg.namespaceURI, "rect", {
-            x: "150",
-            y: "0",
-            width: `${Constants.PIPE_WIDTH}`,
-            height: `${pipeGapY - pipeGapHeight / 2}`,
-            fill: "green",
-        });
+        // // Top pipe
+        // const pipeTop = createSvgElement(svg.namespaceURI, "rect", {
+        //     x: "150",
+        //     y: "0",
+        //     width: `${Constants.PIPE_WIDTH}`,
+        //     height: `${pipeGapY - pipeGapHeight / 2}`,
+        //     fill: "green",
+        // });
 
-        // Bottom pipe
-        const pipeBottom = createSvgElement(svg.namespaceURI, "rect", {
-            x: "150",
-            y: `${pipeGapY + pipeGapHeight / 2}`,
-            width: `${Constants.PIPE_WIDTH}`,
-            height: `${Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2)}`,
-            fill: "green",
-        });
+        // // Bottom pipe
+        // const pipeBottom = createSvgElement(svg.namespaceURI, "rect", {
+        //     x: "150",
+        //     y: `${pipeGapY + pipeGapHeight / 2}`,
+        //     width: `${Constants.PIPE_WIDTH}`,
+        //     height: `${Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2)}`,
+        //     fill: "green",
+        // });
 
-        svg.appendChild(pipeTop);
-        svg.appendChild(pipeBottom);
+        // svg.appendChild(pipeTop);
+        // svg.appendChild(pipeBottom);
     };
 };
