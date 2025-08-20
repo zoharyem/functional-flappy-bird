@@ -73,14 +73,14 @@ export const render = (): ((s: State) => void) => {
      */
     return (s: State) => {
         // Add birb to the main grid canvas
-        const birdImg = createSvgElement(svg.namespaceURI, "image", {
-            href: "assets/birb.png",
-            x: `${Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2}`,
-            y: `${Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2}`,
-            width: `${Birb.WIDTH}`,
-            height: `${Birb.HEIGHT}`,
-        });
-        svg.appendChild(birdImg);
+        // const birdImg = createSvgElement(svg.namespaceURI, "image", {
+        //     href: "assets/birb.png",
+        //     x: `${Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2}`,
+        //     y: `${Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2}`,
+        //     width: `${Birb.WIDTH}`,
+        //     height: `${Birb.HEIGHT}`,
+        // });
+        // svg.appendChild(birdImg);
 
         //function for rendering objects
         // if the object exists, it is updated. Otherwise it is created
@@ -103,6 +103,7 @@ export const render = (): ((s: State) => void) => {
         };
 
         s.gamePipes.forEach(updateBodyView(svg))
+        s.exit.forEach(body => document.getElementById(body.id)!.remove())
 
 
         // Draw a static pipe as a demonstration

@@ -36,6 +36,7 @@ import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
 import { Key, State, Body} from "./types.ts";
 import { render } from "./view.ts";
+import { exit } from "process";
 
 /** Constants */
 
@@ -51,7 +52,7 @@ export const Birb = {
 
 export const Constants = {
     PIPE_WIDTH: 50,
-    TICK_RATE_MS: 500, // Might need to change this!
+    TICK_RATE_MS: 10, // Might need to change this!
 } as const;
 
 const initialState: State = {
@@ -94,33 +95,37 @@ class GamePipeSpawn implements Action {
 // an action triggers a tick in the game
 class Tick implements Action {
     constructor() {}
-    apply = (s: State): State => (
-        {...s,
-        gamePipes: s.gamePipes.map(moveObj)
-    })
+    apply = (s: State): State => {
+        const expire = (body: Body): boolean => (body.xPos + body.width) < 0; // checks if the object has gone out of view
+        const expiredPipes: ReadonlyArray<Body> = s.gamePipes.filter(expire)
+        const activePipes: ReadonlyArray<Body> = s.gamePipes.filter(body => !expire(body))
+        return ({...s,
+        gamePipes: activePipes.map(moveObj),
+        exit: expiredPipes})
+    }
 };
 
 
 // function for creating a set of pipes body
 // code follows sample exmaple
 function createPipeSet(s: State, gap_y:number, gap_height: number):ReadonlyArray<Body> {
-    const pipeGapY = 200; // vertical center of the gap
-    const pipeGapHeight = 100;
+    const pipeGapY = gap_y*Viewport.CANVAS_HEIGHT; // vertical center of the gap
+    const pipeGapHeight = gap_height*Viewport.CANVAS_HEIGHT;
 
     return [ {
         id: `pipe${s.objCount}`,
-        xPos: 0,
+        xPos: Viewport.CANVAS_WIDTH,
         yPos: 0,
         width: Constants.PIPE_WIDTH,
         height: pipeGapY - pipeGapHeight / 2,
-        xVelocity: -1 // moves left every tick
+        xVelocity: -3 // moves left every tick
     },{
         id: `pipe${s.objCount + 1}`,
-        xPos: 0,
+        xPos: Viewport.CANVAS_WIDTH,
         yPos: pipeGapY + pipeGapHeight / 2,
         width: Constants.PIPE_WIDTH,
         height: Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2),
-        xVelocity: -1 // moves left every tick
+        xVelocity: -3 // moves left every tick
     },
     
 ]
@@ -172,12 +177,9 @@ export const state$ = (csvContents: string): Observable<State> => {
                 ),
         mergeMap(gamePipe => of(new GamePipeSpawn(Number(gamePipe[0]), Number(gamePipe[1])))
         .pipe(
-            delay(1000*Number(gamePipe[2])), // set delay of pipe equal to value from csv in seconds
-            map(gamePipe => {
-                return gamePipe 
-            })
-        )),
-    )
+            delay(1000*Number(gamePipe[2])) // set delay of pipe equal to value from csv in seconds
+            )
+        ))
 
     // all game actions are placed into a single stream of observables 
     // each action class is called to create a new game state as it enters
