@@ -49,6 +49,31 @@ const createSvgElement = (
     return elem;
 };
 
+const createPipeView = (pipe: Body, canvas: SVGElement) => {
+    const pipeView = createSvgElement(canvas.namespaceURI, "rect");
+    //attr(bodyView, {id: body.id, x: body.xPos, y: body.yPos, width: body.width, heigh: body.height, fill: "green"});
+    pipeView.setAttribute("id", String(pipe.id));
+    pipeView.setAttribute("x", String(pipe.xPos));
+    pipeView.setAttribute("y", String(pipe.yPos));
+    pipeView.setAttribute("width", String(pipe.width));
+    pipeView.setAttribute("height", String(pipe.height));
+    pipeView.setAttribute("fill", "green");
+    canvas.appendChild(pipeView);
+    return pipeView;
+}
+
+const createBirbView = (birb: Body, canvas: SVGElement) => {
+    const birdImg = createSvgElement(canvas.namespaceURI, "image", {
+            href: "assets/birb.png",
+            x: `${Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2}`,
+            y: `${Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2}`,
+            width: `${Birb.WIDTH}`,
+            height: `${Birb.HEIGHT}`,
+        });
+    canvas.appendChild(birdImg);
+    return birdImg;
+}
+
 export const render = (): ((s: State) => void) => {
     // Canvas elements
     const gameOver = document.querySelector("#gameOver") as SVGElement;
@@ -72,6 +97,24 @@ export const render = (): ((s: State) => void) => {
      * @param s Current state
      */
     return (s: State) => {
+
+        //function for rendering objects
+        // if the object exists, it is updated. Otherwise it is created
+        // UPDATE TO MAKE EXTeNSIBLE TO ALL BODIES
+        const updatePipeView = (canvas: SVGElement) => (renderBody: (body: Body, canvas: SVGElement) => SVGElement) => (body: Body) => { 
+            const crerateBodyView = () => {
+                const bodyView = renderBody(body, canvas);
+                return bodyView;
+            }
+            const bodyView = document.getElementById(body.id) || crerateBodyView();
+            bodyView.setAttribute("x", String(body.xPos));
+            bodyView.setAttribute("y", String(body.yPos));
+        };
+
+        s.gamePipes.forEach(updatePipeView(svg)(createPipeView))
+        s.exit.forEach(body => document.getElementById(body.id)!.remove())
+        updatePipeView(svg)(createBirbView)(s.birb)
+
         // Add birb to the main grid canvas
         // const birdImg = createSvgElement(svg.namespaceURI, "image", {
         //     href: "assets/birb.png",
@@ -81,29 +124,6 @@ export const render = (): ((s: State) => void) => {
         //     height: `${Birb.HEIGHT}`,
         // });
         // svg.appendChild(birdImg);
-
-        //function for rendering objects
-        // if the object exists, it is updated. Otherwise it is created
-        // UPDATE TO MAKE EXTeNSIBLE TO ALL BODIES
-        const updateBodyView = (canvas: SVGSVGElement) => (pipe: Body) => { 
-            const createPipeView = () => {
-                const pipeView = document.createElementNS(canvas.namespaceURI, "rect");
-                //attr(bodyView, {id: body.id, x: body.xPos, y: body.yPos, width: body.width, heigh: body.height, fill: "green"});
-                pipeView.setAttribute("id", String(pipe.id));
-                pipeView.setAttribute("x", String(pipe.xPos));
-                pipeView.setAttribute("y", String(pipe.yPos));
-                pipeView.setAttribute("width", String(pipe.width));
-                pipeView.setAttribute("height", String(pipe.height));
-                pipeView.setAttribute("fill", "green");
-                canvas.appendChild(pipeView);
-                return pipeView;
-            }
-            const pipeView = document.getElementById(pipe.id) || createPipeView();
-            pipeView.setAttribute("x", String(pipe.xPos));
-        };
-
-        s.gamePipes.forEach(updateBodyView(svg))
-        s.exit.forEach(body => document.getElementById(body.id)!.remove())
 
 
         // Draw a static pipe as a demonstration

@@ -59,6 +59,7 @@ const initialState: State = {
     gameEnd: false,
     gamePipes: [],
     exit: [],
+    birb: createBirb(),
     objCount: 0
 };
 
@@ -118,17 +119,27 @@ function createPipeSet(s: State, gap_y:number, gap_height: number):ReadonlyArray
         yPos: 0,
         width: Constants.PIPE_WIDTH,
         height: pipeGapY - pipeGapHeight / 2,
-        xVelocity: -3 // moves left every tick
+        xVelocity: -2 // moves left every tick
     },{
         id: `pipe${s.objCount + 1}`,
         xPos: Viewport.CANVAS_WIDTH,
         yPos: pipeGapY + pipeGapHeight / 2,
         width: Constants.PIPE_WIDTH,
         height: Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2),
-        xVelocity: -3 // moves left every tick
-    },
-    
+        xVelocity: -2 // moves left every tick
+    },  
 ]
+}
+
+function createBirb(): Body {
+    return {
+        id: 'birb',
+        xPos: Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2,
+        yPos: Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2,
+        width: Birb.WIDTH,
+        height: Birb.HEIGHT,
+        xVelocity: 0
+    }
 }
 
 // function for creating a pipe body
