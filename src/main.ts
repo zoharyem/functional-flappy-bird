@@ -52,7 +52,11 @@ export const Birb = {
 
 export const Constants = {
     PIPE_WIDTH: 50,
-    TICK_RATE_MS: 10, // Might need to change this!
+    TICK_RATE_MS: 20, // Might need to change this!
+    GRAVITY: 1,
+    GROUND: 370,
+    CEILING: 0,
+    PIPE_SPEED: -4
 } as const;
 
 const initialState: State = {
@@ -60,7 +64,10 @@ const initialState: State = {
     gamePipes: [],
     exit: [],
     birb: createBirb(),
-    objCount: 0
+    objCount: 0,
+    gravity: Constants.GRAVITY,
+    gameScore: 0,
+    passedRecentPipe: false
 };
 
 /**
@@ -73,11 +80,21 @@ const tick = (s: State) => s;
 
 // outlines a class template for classes that represent an action.
 // Action applies a state change to the game. for example, creating a new object
+// sampled from class asteriods example
 interface Action {
   apply(s: State): State;
 }
 
-class jump { // will implement action
+class Jump implements Action{
+    constructor() {} 
+    apply = (s: State) => (
+        {...s,
+        birb: {
+            ...s.birb,
+            yVelocity: -10
+        }
+        }
+    );
 
 }
 
@@ -89,7 +106,8 @@ class GamePipeSpawn implements Action {
     apply = (s: State) => (
         {...s,
         gamePipes: s.gamePipes.concat(createPipeSet(s, this.gap_y, this.gap_height)),
-        objCount: s.objCount + 2
+        objCount: s.objCount + 2,
+        passedRecentGamePipe: false
     })
 }
 
@@ -100,10 +118,28 @@ class Tick implements Action {
         const expire = (body: Body): boolean => (body.xPos + body.width) < 0; // checks if the object has gone out of view
         const expiredPipes: ReadonlyArray<Body> = s.gamePipes.filter(expire)
         const activePipes: ReadonlyArray<Body> = s.gamePipes.filter(body => !expire(body))
-        return ({...s,
-        gamePipes: activePipes.map(moveObj),
-        exit: expiredPipes})
+        return ({
+            ...s,
+            gamePipes: activePipes.map(moveObj),
+            exit: expiredPipes,
+            birb: {
+                ...s.birb,
+                yVelocity: s.birb.yVelocity + s.gravity,
+                yPos: (s.birb.yPos + s.birb.yVelocity > Constants.GROUND? // if the birds new position is below the ground
+                        Constants.GROUND:
+                            Constants.CEILING > s.birb.yPos + s.birb.yVelocity? // if the birds new position is above the ceiling
+                                    Constants.CEILING:
+                        s.birb.yPos + s.birb.yVelocity)},
+            gameScore: !s.passedRecentPipe && s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos?
+                 s.gameScore + 1: s.gameScore,
+            passedRecentPipe: s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos? true: false
+        })
     }
+
+    // static handleCollisions = (s: State): State => {
+    //     const 
+    //         bodyOutOfBounds = (body: Body) => body.
+    // }
 };
 
 
@@ -119,14 +155,16 @@ function createPipeSet(s: State, gap_y:number, gap_height: number):ReadonlyArray
         yPos: 0,
         width: Constants.PIPE_WIDTH,
         height: pipeGapY - pipeGapHeight / 2,
-        xVelocity: -2 // moves left every tick
+        xVelocity: Constants.PIPE_SPEED, // moves left every tick
+        yVelocity: 0
     },{
         id: `pipe${s.objCount + 1}`,
         xPos: Viewport.CANVAS_WIDTH,
         yPos: pipeGapY + pipeGapHeight / 2,
         width: Constants.PIPE_WIDTH,
         height: Viewport.CANVAS_HEIGHT - (pipeGapY + pipeGapHeight / 2),
-        xVelocity: -2 // moves left every tick
+        xVelocity: Constants.PIPE_SPEED, // moves left every tick
+        yVelocity: 0
     },  
 ]
 }
@@ -138,28 +176,63 @@ function createBirb(): Body {
         yPos: Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2,
         width: Birb.WIDTH,
         height: Birb.HEIGHT,
-        xVelocity: 0
+        xVelocity: 0,
+        yVelocity: 0
     }
 }
 
-// function for creating a pipe body
-function createPipe(s: State, height:number, y: number):Body {
-    return {
-        id: `pipe${s.objCount}`,
-        xPos: 0,
-        yPos: 0,
-        width: Constants.PIPE_WIDTH,
-        height: 0,
-        xVelocity: -1 // moves left every tick
-    }
+// RNG SAMPLED FROM APPLIED 4 FIT2102
+
+abstract class RNG {
+    private static m = 0x80000000; // 2^31
+    private static a = 1103515245;
+    private static c = 12345;
+
+    public static hash = (seed: number): number =>
+        (RNG.a * seed + RNG.c) % RNG.m;
+
+    public static scale = (hash: number): number =>
+        (2 * hash) / (RNG.m - 1) - 1; // in [-1, 1]
 }
+
+/**
+ * Converts values in a stream to random numbers in the range [-1, 1]
+ *
+ * This usually would be implemented as an RxJS operator, but that is currently
+ * beyond the scope of this course.
+ *
+ * @param source$ The source Observable, elements of this are replaced with random numbers
+ * @param seed The seed for the random number generator
+ */
+export function createRngStreamFromSource<T>(source$: Observable<T>) {
+    return function createRngStream(
+        seed: number = 0,
+    ): Observable<number> {
+        const randomNumberStream = source$.pipe(
+            scan(acc => acc = RNG.hash(acc), seed),
+            map(rand => RNG.scale(rand))
+        );
+        return randomNumberStream;
+    };
+}
+
+// function for creating a pipe body
+// function createPipe(s: State, height:number, y: number):Body {
+//     return {
+//         id: `pipe${s.objCount}`,
+//         xPos: 0,
+//         yPos: 0,
+//         width: Constants.PIPE_WIDTH,
+//         height: 0,
+//         xVelocity: -1 // moves left every tick
+//     }
+// }
 
 // a function used to move objects
 const moveObj = (object: Body) => <Body>{
     ...object,
     xPos: object.xPos + object.xVelocity
 }
-
 
 // An observable that emits the model data (game state) used to render side effects
 export const state$ = (csvContents: string): Observable<State> => {
@@ -172,6 +245,15 @@ export const state$ = (csvContents: string): Observable<State> => {
     /** Determines the rate of time steps */
     const tick$: Observable<Tick> = interval(Constants.TICK_RATE_MS)
         .pipe(map(_=> new Tick()))
+
+    const jump$: Observable<Jump> = 
+        fromEvent<KeyboardEvent>(
+        document,
+        "keydown",
+    ).pipe(
+        filter(e => e.key === " "),
+        map(_ => new Jump())
+    );
 
     // an observable that emmits each pipe's data from the csv one by one with each delayed according to the csv file
     // skips first value to avoid csv titles
@@ -196,7 +278,7 @@ export const state$ = (csvContents: string): Observable<State> => {
     // each action class is called to create a new game state as it enters
     // game states are accumulated using a scanner 
     const actions$: Observable<State> = 
-        merge(pipeSpawner$, tick$)
+        merge(pipeSpawner$, tick$, jump$)
             .pipe(
                 scan((state, action) => reduceState(state, action), initialState
             ));

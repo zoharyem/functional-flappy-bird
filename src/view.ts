@@ -65,6 +65,7 @@ const createPipeView = (pipe: Body, canvas: SVGElement) => {
 const createBirbView = (birb: Body, canvas: SVGElement) => {
     const birdImg = createSvgElement(canvas.namespaceURI, "image", {
             href: "assets/birb.png",
+            id: "birb",
             x: `${Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2}`,
             y: `${Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2}`,
             width: `${Birb.WIDTH}`,
@@ -114,6 +115,7 @@ export const render = (): ((s: State) => void) => {
         s.gamePipes.forEach(updatePipeView(svg)(createPipeView))
         s.exit.forEach(body => document.getElementById(body.id)!.remove())
         updatePipeView(svg)(createBirbView)(s.birb)
+        scoreText.innerText = `${s.gameScore}`
 
         // Add birb to the main grid canvas
         // const birdImg = createSvgElement(svg.namespaceURI, "image", {
