@@ -52,11 +52,11 @@ export const Birb = {
 
 export const Constants = {
     PIPE_WIDTH: 50,
-    TICK_RATE_MS: 20, // Might need to change this!
+    TICK_RATE_MS:20, // Might need to change this!
     GRAVITY: 1,
     GROUND: 370,
     CEILING: 0,
-    PIPE_SPEED: -4
+    PIPE_SPEED: -5
 } as const;
 
 const initialState: State = {
@@ -151,20 +151,21 @@ class Tick implements Action {
                     bodyA.yPos + bodyA.height < bodyB.yPos || 
                     bodyA.yPos > bodyB.yPos + bodyB.height),
 
-            birbCollidedboarder = bodyOutOfYBounds(s.birb)
+            birbCollidedboarder = bodyOutOfYBounds(s.birb),
 
-            // birbCollidedPipe = (():number => {
-            //     const collidedpipes = s.gamePipes.filter(pipe => bodyCollidedbody(pipe, s.birb))
-            //     return collidedpipes.length? 
-            //         collidedpipes[0].yPos === 0? -1: 1:
-            //         0
-            // })();
+            birbCollidedPipe = (():number => {
+                const collidedpipes = s.gamePipes.filter(pipe => bodyCollidedbody(pipe, s.birb))
+                return collidedpipes.length? 
+                    collidedpipes[0].yPos === 0? 1: -1:
+                    0
+            })();
         return ({...s,
                 birb: {...s.birb,
                         yVelocity: birbCollidedboarder? 15*birbCollidedboarder:  //s.birb.yVelocity: // multipled random * birbCollidedboarder
-                                // birbCollidedPipe? 15* birbCollidedPipe:
+                                birbCollidedPipe? 15* birbCollidedPipe:
                         s.birb.yVelocity 
-                }
+                },
+                lives: birbCollidedboarder || birbCollidedPipe? s.lives - 1: s.lives
         })
     }
 };

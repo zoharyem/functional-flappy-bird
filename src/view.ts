@@ -116,6 +116,7 @@ export const render = (): ((s: State) => void) => {
         s.exit.forEach(body => document.getElementById(body.id)!.remove())
         updatePipeView(svg)(createBirbView)(s.birb)
         scoreText.innerText = `${s.gameScore}`
+        livesText.innerText = `${s.lives}`
 
         // Add birb to the main grid canvas
         // const birdImg = createSvgElement(svg.namespaceURI, "image", {
