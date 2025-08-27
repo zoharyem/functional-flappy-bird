@@ -67,7 +67,8 @@ const initialState: State = {
     objCount: 0,
     gravity: Constants.GRAVITY,
     gameScore: 0,
-    passedRecentPipe: false
+    passedRecentPipe: false,
+    lives: 3
 };
 
 /**
@@ -118,7 +119,7 @@ class Tick implements Action {
         const expire = (body: Body): boolean => (body.xPos + body.width) < 0; // checks if the object has gone out of view
         const expiredPipes: ReadonlyArray<Body> = s.gamePipes.filter(expire)
         const activePipes: ReadonlyArray<Body> = s.gamePipes.filter(body => !expire(body))
-        return ({
+        return Tick.handleCollisions({
             ...s,
             gamePipes: activePipes.map(moveObj),
             exit: expiredPipes,
@@ -130,16 +131,42 @@ class Tick implements Action {
                             Constants.CEILING > s.birb.yPos + s.birb.yVelocity? // if the birds new position is above the ceiling
                                     Constants.CEILING:
                         s.birb.yPos + s.birb.yVelocity)},
+
             gameScore: !s.passedRecentPipe && s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos?
                  s.gameScore + 1: s.gameScore,
+
             passedRecentPipe: s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos? true: false
         })
     }
 
-    // static handleCollisions = (s: State): State => {
-    //     const 
-    //         bodyOutOfBounds = (body: Body) => body.
-    // }
+    static handleCollisions = (s: State): State => {
+        const 
+            bodyOutOfYBounds = (body: Body): number | null => 
+                body.yPos >= Constants.GROUND? -1:
+                body.yPos <= Constants.CEILING? 1: 0,
+
+            bodyCollidedbody = (bodyA: Body, bodyB: Body) => 
+                !(bodyA.xPos + bodyA.width < bodyB.xPos || 
+                    bodyA.xPos > bodyB.xPos + bodyB.width ||
+                    bodyA.yPos + bodyA.height < bodyB.yPos || 
+                    bodyA.yPos > bodyB.yPos + bodyB.height),
+
+            birbCollidedboarder = bodyOutOfYBounds(s.birb)
+
+            // birbCollidedPipe = (():number => {
+            //     const collidedpipes = s.gamePipes.filter(pipe => bodyCollidedbody(pipe, s.birb))
+            //     return collidedpipes.length? 
+            //         collidedpipes[0].yPos === 0? -1: 1:
+            //         0
+            // })();
+        return ({...s,
+                birb: {...s.birb,
+                        yVelocity: birbCollidedboarder? 15*birbCollidedboarder:  //s.birb.yVelocity: // multipled random * birbCollidedboarder
+                                // birbCollidedPipe? 15* birbCollidedPipe:
+                        s.birb.yVelocity 
+                }
+        })
+    }
 };
 
 
@@ -156,7 +183,7 @@ function createPipeSet(s: State, gap_y:number, gap_height: number):ReadonlyArray
         width: Constants.PIPE_WIDTH,
         height: pipeGapY - pipeGapHeight / 2,
         xVelocity: Constants.PIPE_SPEED, // moves left every tick
-        yVelocity: 0
+        yVelocity: 0,
     },{
         id: `pipe${s.objCount + 1}`,
         xPos: Viewport.CANVAS_WIDTH,
@@ -182,6 +209,7 @@ function createBirb(): Body {
 }
 
 // RNG SAMPLED FROM APPLIED 4 FIT2102
+//===========================================================================================================
 
 abstract class RNG {
     private static m = 0x80000000; // 2^31
@@ -215,6 +243,7 @@ export function createRngStreamFromSource<T>(source$: Observable<T>) {
         return randomNumberStream;
     };
 }
+//===========================================================================================================
 
 // function for creating a pipe body
 // function createPipe(s: State, height:number, y: number):Body {

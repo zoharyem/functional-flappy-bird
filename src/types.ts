@@ -15,17 +15,18 @@ type State = Readonly<{
     objCount:number; // used to create an id for each object (for now just pipes)
     gravity: number;
     gameScore: number;
-    passedRecentPipe: boolean
+    passedRecentPipe: boolean;
+    lives: number;
 }>;
 
 // An object in the game
 
 type Body = Readonly<{ // assumes constant size for each game object
-    id: string;
+    id: string; 
     xPos: number; // left most x position. 
     yPos: number; // bottom most y position
     width: number;
     height: number;
     xVelocity: number;
-    yVelocity: number;
+    yVelocity: number
 }>;
