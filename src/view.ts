@@ -90,6 +90,8 @@ export const render = (): ((s: State) => void) => {
         "viewBox",
         `0 0 ${Viewport.CANVAS_WIDTH} ${Viewport.CANVAS_HEIGHT}`,
     );
+
+
     /**
      * Renders the current state to the canvas.
      *
@@ -99,9 +101,17 @@ export const render = (): ((s: State) => void) => {
      */
     return (s: State) => {
 
+        if (s.gameEnd) {
+            s.gamePipes.forEach(pipe => document.getElementById(pipe.id)!.remove())
+            document.getElementById(s.birb.id)!.remove()
+            show(gameOver);
+            return s
+        } else {
+            hide(gameOver)
+        }
+
         //function for rendering objects
         // if the object exists, it is updated. Otherwise it is created
-        // UPDATE TO MAKE EXTeNSIBLE TO ALL BODIES
         const updatePipeView = (canvas: SVGElement) => (renderBody: (body: Body, canvas: SVGElement) => SVGElement) => (body: Body) => { 
             const crerateBodyView = () => {
                 const bodyView = renderBody(body, canvas);

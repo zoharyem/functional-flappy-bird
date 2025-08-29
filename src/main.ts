@@ -29,8 +29,14 @@ import {
     from, // Imported
     mergeMap, // Imported
     skip,
+    Subscription,
     concatMap,
-    merge
+    merge,
+    takeWhile,
+    startWith,
+    Subject,
+    withLatestFrom,
+    endWith,
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
@@ -96,7 +102,6 @@ class Jump implements Action{
         }
         }
     );
-
 }
 
 // an action that spawns a pipe in the game, returning a new state from the apply fucntion.
@@ -135,7 +140,9 @@ class Tick implements Action {
             gameScore: !s.passedRecentPipe && s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos?
                  s.gameScore + 1: s.gameScore,
 
-            passedRecentPipe: s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos? true: false
+            passedRecentPipe: s.gamePipes.length > 0 && s.gamePipes[s.gamePipes.length -1].xPos < s.birb.xPos? true: false,
+
+            gameEnd: s.lives <= 0
         })
     }
 
@@ -165,7 +172,7 @@ class Tick implements Action {
                                 birbCollidedPipe? 15* birbCollidedPipe:
                         s.birb.yVelocity 
                 },
-                lives: birbCollidedboarder || birbCollidedPipe? s.lives - 1: s.lives
+                lives: birbCollidedboarder || birbCollidedPipe? s.lives - 1: s.lives,
         })
     }
 };
@@ -244,6 +251,7 @@ export function createRngStreamFromSource<T>(source$: Observable<T>) {
         return randomNumberStream;
     };
 }
+
 //===========================================================================================================
 
 // function for creating a pipe body
@@ -282,7 +290,15 @@ export const state$ = (csvContents: string): Observable<State> => {
         "keydown",
     ).pipe(
         filter(e => e.key === " "),
-        map(_ => new Jump())
+        map(_ => new Jump()),
+    );
+
+    const restart$: Observable<KeyboardEvent> = 
+        fromEvent<KeyboardEvent>(
+        document,
+        "keydown",
+    ).pipe(
+        filter(e => e.key === "r"),
     );
 
     // an observable that emmits each pipe's data from the csv one by one with each delayed according to the csv file
@@ -307,17 +323,27 @@ export const state$ = (csvContents: string): Observable<State> => {
     // all game actions are placed into a single stream of observables 
     // each action class is called to create a new game state as it enters
     // game states are accumulated using a scanner 
-    const actions$: Observable<State> = 
-        merge(pipeSpawner$, tick$, jump$)
-            .pipe(
-                scan((state, action) => reduceState(state, action), initialState
-            ));
+    const actions$: Observable<Action> = merge(pipeSpawner$, tick$, jump$)
+            // .pipe(
+            //     scan((state, action) => reduceState(state, action), initialState
+            // ));
     
-    return actions$
+    // return actions$.pipe(
+    //     takeWhile(state => !state.gameEnd)
+    // )
+
+    return restart$.pipe(
+        startWith(null),
+        switchMap(_ => actions$.pipe(
+                scan((state, action) => reduceState(state, action), initialState),
+                takeWhile(state => !state.gameEnd, true)
+            )
+        ),
+    )
 };
 
 /** 
- * reduce state function taken from asteroids sample code
+ * reduce state function ***taken from asteroids sample code***
  * state transducer
  * @param s input State
  * @param action type of action to apply to the State
@@ -349,11 +375,10 @@ if (typeof window !== "undefined") {
 
     // Observable: wait for first user click
     const click$ = fromEvent(document.body, "mousedown").pipe(take(1));
-
-    csv$.pipe(
-        switchMap(contents =>
-            // On click - start the game
-            click$.pipe(switchMap(() => state$(contents))),
-        ),
-    ).subscribe(render());
+        csv$.pipe(
+            switchMap(contents =>
+                // On click - start the game
+                click$.pipe(switchMap(() => state$(contents))),
+            ),
+        ).subscribe(render());
 }
