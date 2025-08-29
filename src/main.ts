@@ -62,7 +62,8 @@ export const Constants = {
     GRAVITY: 1,
     GROUND: 370,
     CEILING: 0,
-    PIPE_SPEED: -5
+    PIPE_SPEED: -5,
+    SEED: 69
 } as const;
 
 const initialState: State = {
@@ -74,7 +75,7 @@ const initialState: State = {
     gravity: Constants.GRAVITY,
     gameScore: 0,
     passedRecentPipe: false,
-    lives: 3
+    lives: 3000
 };
 
 /**
@@ -119,12 +120,18 @@ class GamePipeSpawn implements Action {
 
 // an action triggers a tick in the game
 class Tick implements Action {
-    constructor() {}
+
+     readonly rand: number;
+
+    constructor(rand: number) {
+        this.rand = rand + 1;
+    }
     apply = (s: State): State => {
         const expire = (body: Body): boolean => (body.xPos + body.width) < 0; // checks if the object has gone out of view
         const expiredPipes: ReadonlyArray<Body> = s.gamePipes.filter(expire)
         const activePipes: ReadonlyArray<Body> = s.gamePipes.filter(body => !expire(body))
-        return Tick.handleCollisions({
+
+        return Tick.handleCollisions(this.rand, {
             ...s,
             gamePipes: activePipes.map(moveObj),
             exit: expiredPipes,
@@ -146,7 +153,7 @@ class Tick implements Action {
         })
     }
 
-    static handleCollisions = (s: State): State => {
+    static handleCollisions = (rand: number, s: State): State => {
         const 
             bodyOutOfYBounds = (body: Body): number | null => 
                 body.yPos >= Constants.GROUND? -1:
@@ -168,8 +175,8 @@ class Tick implements Action {
             })();
         return ({...s,
                 birb: {...s.birb,
-                        yVelocity: birbCollidedboarder? 15*birbCollidedboarder:  //s.birb.yVelocity: // multipled random * birbCollidedboarder
-                                birbCollidedPipe? 15* birbCollidedPipe:
+                        yVelocity: birbCollidedboarder? rand*10*birbCollidedboarder:  //s.birb.yVelocity: // multipled random * birbCollidedboarder
+                                birbCollidedPipe? rand*10* birbCollidedPipe:
                         s.birb.yVelocity 
                 },
                 lives: birbCollidedboarder || birbCollidedPipe? s.lives - 1: s.lives,
@@ -281,9 +288,7 @@ export const state$ = (csvContents: string): Observable<State> => {
         key$.pipe(filter(({ code }) => code === keyCode));
 
     /** Determines the rate of time steps */
-    const tick$: Observable<Tick> = interval(Constants.TICK_RATE_MS)
-        .pipe(map(_=> new Tick()))
-
+    
     const jump$: Observable<Jump> = 
         fromEvent<KeyboardEvent>(
         document,
@@ -292,6 +297,12 @@ export const state$ = (csvContents: string): Observable<State> => {
         filter(e => e.key === " "),
         map(_ => new Jump()),
     );
+
+    const tick$: Observable<number> = interval(Constants.TICK_RATE_MS);
+
+    const rngStream$: Observable<number> = createRngStreamFromSource(tick$)(Constants.SEED);
+
+    const rngTick$ = rngStream$.pipe(map(rand=> new Tick(rand)))
 
     const restart$: Observable<KeyboardEvent> = 
         fromEvent<KeyboardEvent>(
@@ -323,7 +334,7 @@ export const state$ = (csvContents: string): Observable<State> => {
     // all game actions are placed into a single stream of observables 
     // each action class is called to create a new game state as it enters
     // game states are accumulated using a scanner 
-    const actions$: Observable<Action> = merge(pipeSpawner$, tick$, jump$)
+    const actions$: Observable<Action> = merge(pipeSpawner$, rngTick$, jump$)
             // .pipe(
             //     scan((state, action) => reduceState(state, action), initialState
             // ));
