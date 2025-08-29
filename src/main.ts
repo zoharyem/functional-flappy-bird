@@ -37,6 +37,7 @@ import {
     Subject,
     withLatestFrom,
     endWith,
+    concat,
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Pipe } from "stream";
@@ -95,7 +96,7 @@ interface Action {
 
 class Jump implements Action{
     constructor() {} 
-    apply = (s: State) => (
+    apply = (s: State): State => (
         {...s,
         birb: {
             ...s.birb,
@@ -105,16 +106,35 @@ class Jump implements Action{
     );
 }
 
+class Restart implements Action{
+    constructor() {} 
+    apply = (s: State): State => (
+        {...s,
+            gameEnd: true
+        }
+    );
+}
+
+class GameOver implements Action{
+    constructor() {} 
+    apply = (s: State): State => (
+        {...s,
+            gameEnd: true
+        }
+    );
+}
+
+
 // an action that spawns a pipe in the game, returning a new state from the apply fucntion.
 class GamePipeSpawn implements Action {
     constructor(
         public readonly gap_y:number, 
         public readonly gap_height: number) {}
-    apply = (s: State) => (
+    apply = (s: State): State => (
         {...s,
         gamePipes: s.gamePipes.concat(createPipeSet(s, this.gap_y, this.gap_height)),
         objCount: s.objCount + 2,
-        passedRecentGamePipe: false
+        passedRecentPipe: false
     })
 }
 
@@ -298,23 +318,22 @@ export const state$ = (csvContents: string): Observable<State> => {
         map(_ => new Jump()),
     );
 
-    const tick$: Observable<number> = interval(Constants.TICK_RATE_MS);
+    // 'random' numbers are fed through to the tick stream as a collision could occur at any tick.
+    const rngTick$ = createRngStreamFromSource(interval(Constants.TICK_RATE_MS))(Constants.SEED)
+        .pipe(map(rand => new Tick(rand)));
 
-    const rngStream$: Observable<number> = createRngStreamFromSource(tick$)(Constants.SEED);
-
-    const rngTick$ = rngStream$.pipe(map(rand=> new Tick(rand)))
-
-    const restart$: Observable<KeyboardEvent> = 
+    const restart$: Observable<Action> = 
         fromEvent<KeyboardEvent>(
         document,
         "keydown",
     ).pipe(
         filter(e => e.key === "r"),
+        map(_=> new Restart())
     );
 
     // an observable that emmits each pipe's data from the csv one by one with each delayed according to the csv file
     // skips first value to avoid csv titles
-    const pipeSpawner$: Observable<GamePipeSpawn> = of(csvContents).pipe(
+    const pipeSpawner$: Observable<Action> = of(csvContents).pipe(
         mergeMap(csvContents => {
                     //**Extracting gamePipes data from csv string into 2D array*/
                     const gamePipes: ReadonlyArray<string> = csvContents.split("\r\n");
@@ -329,12 +348,15 @@ export const state$ = (csvContents: string): Observable<State> => {
         .pipe(
             delay(1000*Number(gamePipe[2])) // set delay of pipe equal to value from csv in seconds
             )
-        ))
+        )
+    )
+
+    const gameTimeline$ = concat(pipeSpawner$, of(new GameOver()).pipe(delay(3000)))
 
     // all game actions are placed into a single stream of observables 
     // each action class is called to create a new game state as it enters
     // game states are accumulated using a scanner 
-    const actions$: Observable<Action> = merge(pipeSpawner$, rngTick$, jump$)
+    const actions$: Observable<Action> = merge(gameTimeline$, rngTick$, jump$, restart$)
             // .pipe(
             //     scan((state, action) => reduceState(state, action), initialState
             // ));
