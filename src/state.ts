@@ -80,7 +80,7 @@ export class Tick implements Action {
     /**
      * Applies the tick action to the game state.
      * @param s - The current game state
-     * @returns A new state updated with pipe movements, birb position/velocity, collisions, score, and lives
+     * @returns A new updated state
      */
     apply = (s: State): State => {
         const expire = (body: Body): boolean => body.xPos + body.width < 0; // checks if the object has gone out of view
@@ -120,8 +120,7 @@ export class Tick implements Action {
     };
 
     /**
-     * Handles collisions for the birb with pipes or game boundaries.
-     * Adjusts birb velocity and reduces lives if a collision occurs.
+     * Handles collisions in the game
      * @param rand - A number used for randomizing collision velocity
      * @param s - The current game state
      * @returns A new state reflecting collision effects

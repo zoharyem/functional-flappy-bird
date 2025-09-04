@@ -32,7 +32,6 @@ import {
     takeWhile,
     startWith,
     concat,
-    toArray,
 } from "rxjs";
 import { fromFetch } from "rxjs/fetch";
 import { Key, State, Body } from "./types.ts";
@@ -73,7 +72,14 @@ const initialState: State = {
     lives: 3,
 };
 
-// function for creating a set of pipes body
+/**
+ * Creates a pair of pipes for the game, one on top and one on bottom, leaving a vertical gap.
+ *
+ * @param s - The current game state, used to determine pipe IDs
+ * @param gap_y - The vertical center of the gap (as a fraction of canvas height)
+ * @param gap_height - The height of the gap (as a fraction of canvas height)
+ * @returns A read-only array containing two pipe bodies (top and bottom)
+ */
 export function createPipeSet(
     s: State,
     gap_y: number,
@@ -81,6 +87,7 @@ export function createPipeSet(
 ): ReadonlyArray<Body> {
     const pipeGapY = gap_y * Viewport.CANVAS_HEIGHT; // vertical center of the gap
     const pipeGapHeight = gap_height * Viewport.CANVAS_HEIGHT;
+
     return [
         createPipe(s.objCount, 0, pipeGapY - pipeGapHeight / 2),
         createPipe(
@@ -91,7 +98,13 @@ export function createPipeSet(
     ];
 }
 
-//function for creating a pipe body
+/**
+ * Function for creating a pipe
+ * @param idNum the number that will form its ID
+ * @param yPos bottom most y-position of the pipe/ the rectangle representing it.
+ * @param height the height of the pipe
+ * @returns a Body representing a pipe.
+ */
 function createPipe(idNum: number, yPos: number, height: number): Body {
     return {
         id: `pipe${idNum}`,
@@ -104,9 +117,13 @@ function createPipe(idNum: number, yPos: number, height: number): Body {
     };
 }
 
-export function createBirb(ghostNumber?: number): Body {
+/**
+ * A function that creats a birb object
+ * @returns a Body representing a birb
+ */
+export function createBirb(): Body {
     return {
-        id: ghostNumber ? "ghost" + String(ghostNumber) : "birb",
+        id: "birb",
         xPos: Viewport.CANVAS_WIDTH * 0.3 - Birb.WIDTH / 2,
         yPos: Viewport.CANVAS_HEIGHT / 2 - Birb.HEIGHT / 2,
         width: Birb.WIDTH,
@@ -222,24 +239,16 @@ export const state$ = (csvContents: string): Observable<State> => {
     // all game actions are placed into a single stream of observables
     // each action class is called to create a new game state as it enters
     // game states are accumulated using a scanner
-    const actions$: Observable<Action> = merge(
+    const actions$: Observable<State> = merge(
         gameTimeline$,
         Tick$,
         jump$,
         restart$,
-    );
+    ).pipe(scan((state, action) => reduceState(state, action), initialState));
 
     return restart$.pipe(
         startWith(null),
-        switchMap(_ => {
-            return actions$.pipe(
-                scan(
-                    (state, action) => reduceState(state, action),
-                    initialState,
-                ),
-                takeWhile(state => !state.gameEnd, true),
-            );
-        }),
+        switchMap(_ => actions$.pipe(takeWhile(state => !state.gameEnd, true))),
     );
 };
 
